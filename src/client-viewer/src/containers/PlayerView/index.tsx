@@ -6,7 +6,6 @@ import PlayerControlPanel from '../../components/PlayerControlPanel';
 import AnnotationCanvas, {
   type AnnotationCanvasHandle,
 } from '../../components/AnnotationCanvas';
-import AnnotationToolbar from '../../components/AnnotationToolbar';
 import {
   COMPARISON_CANVAS_ID,
   PLAYER_WRAPPER_ID,
@@ -298,21 +297,19 @@ function PlayerView(props: PlayerViewProps) {
 				setVideoQuality={setVideoQuality}
 				selectedVideoQuality={videoQuality}
 				screenSharingSourceType={screenSharingSourceType}
-			/>
-			<AnnotationToolbar
 				isAnnotationMode={isAnnotationMode}
 				setIsAnnotationMode={setIsAnnotationMode}
-				activeTool={activeTool}
-				setActiveTool={setActiveTool}
-				selectedColor={selectedColor}
-				setSelectedColor={setSelectedColor}
-				selectedLineWidth={selectedLineWidth}
-				setSelectedLineWidth={setSelectedLineWidth}
-				selectedFontSize={selectedFontSize}
-				setSelectedFontSize={setSelectedFontSize}
-				onUndo={handleUndo}
-				onRedo={handleRedo}
-				onClearAll={handleClearAll}
+				activeAnnotationTool={activeTool}
+				setActiveAnnotationTool={setActiveTool}
+				annotationColor={selectedColor}
+				setAnnotationColor={setSelectedColor}
+				annotationLineWidth={selectedLineWidth}
+				setAnnotationLineWidth={setSelectedLineWidth}
+				annotationFontSize={selectedFontSize}
+				setAnnotationFontSize={setSelectedFontSize}
+				handleUndo={handleUndo}
+				handleRedo={handleRedo}
+				handleClearAnnotations={handleClearAll}
 				canUndo={canUndo}
 				canRedo={canRedo}
 				annotationCount={annotationCount}

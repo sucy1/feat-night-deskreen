@@ -33,6 +33,11 @@ import {
 	updateAnalyticsConsent,
 } from '../../utils/analytics';
 import PrivacyControlDialog from '../PrivacyControlDialog';
+import {
+	ANNOTATION_COLORS,
+	ANNOTATION_LINE_WIDTHS,
+	type AnnotationToolType,
+} from '../../types/annotation.types';
 import './index.css';
 
 const videoQualityButtonStyle: React.CSSProperties = {
@@ -52,6 +57,22 @@ interface PlayerControlPanelProps {
 	setVideoQuality: (q: VideoQualityType) => void;
 	selectedVideoQuality: VideoQualityType;
 	screenSharingSourceType: ScreenSharingSourceType;
+	isAnnotationMode: boolean;
+	setIsAnnotationMode: (enabled: boolean) => void;
+	activeAnnotationTool: AnnotationToolType;
+	setActiveAnnotationTool: (tool: AnnotationToolType) => void;
+	annotationColor: string;
+	setAnnotationColor: (color: string) => void;
+	annotationLineWidth: number;
+	setAnnotationLineWidth: (width: number) => void;
+	annotationFontSize: number;
+	setAnnotationFontSize: (size: number) => void;
+	handleUndo: () => void;
+	handleRedo: () => void;
+	handleClearAnnotations: () => void;
+	canUndo: boolean;
+	canRedo: boolean;
+	annotationCount: number;
 	// toaster: undefined | HTMLDivElement;
 }
 
@@ -66,6 +87,22 @@ function PlayerControlPanel(props: PlayerControlPanelProps) {
 		selectedVideoQuality,
 		setVideoQuality,
 		screenSharingSourceType,
+		isAnnotationMode,
+		setIsAnnotationMode,
+		activeAnnotationTool,
+		setActiveAnnotationTool,
+		annotationColor,
+		setAnnotationColor,
+		annotationLineWidth,
+		setAnnotationLineWidth,
+		annotationFontSize,
+		setAnnotationFontSize,
+		handleUndo,
+		handleRedo,
+		handleClearAnnotations,
+		canUndo,
+		canRedo,
+		annotationCount,
 	} = props;
 
 	const isFullScreenAPIAvailable = screenfull.isEnabled;
@@ -172,6 +209,74 @@ function PlayerControlPanel(props: PlayerControlPanelProps) {
 		updateAnalyticsConsent('opted-out');
 		setIsPrivacyDialogOpen(false);
 	}, []);
+
+	const handleAnnotationModeToggle = useCallback(() => {
+		const nextState = !isAnnotationMode;
+		trackAnalyticsEvent('annotation_mode_toggled', {
+			state: nextState ? 'on' : 'off',
+		});
+		setIsAnnotationMode(nextState);
+	}, [isAnnotationMode, setIsAnnotationMode]);
+
+	const handleAnnotationColorSelect = useCallback(
+		(color: string) => {
+			if (annotationColor !== color) {
+				trackAnalyticsEvent('annotation_color_selected', {
+					color,
+				});
+			}
+			setAnnotationColor(color);
+		},
+		[annotationColor, setAnnotationColor]
+	);
+
+	const handleAnnotationLineWidthSelect = useCallback(
+		(width: number) => {
+			if (annotationLineWidth !== width) {
+				trackAnalyticsEvent('annotation_line_width_selected', {
+					width,
+				});
+			}
+			setAnnotationLineWidth(width);
+		},
+		[annotationLineWidth, setAnnotationLineWidth]
+	);
+
+	const handleUndoClick = useCallback(() => {
+		trackAnalyticsEvent('annotation_undo_clicked');
+		handleUndo();
+	}, [handleUndo]);
+
+	const handleRedoClick = useCallback(() => {
+		trackAnalyticsEvent('annotation_redo_clicked');
+		handleRedo();
+	}, [handleRedo]);
+
+	const handleClearAnnotationsClick = useCallback(() => {
+		trackAnalyticsEvent('annotation_clear_all_clicked');
+		handleClearAnnotations();
+	}, [handleClearAnnotations]);
+
+	const handleAnnotationToolSelect = useCallback(
+		(tool: AnnotationToolType) => {
+			if (activeAnnotationTool !== tool) {
+				trackAnalyticsEvent('annotation_tool_selected', {
+					tool,
+				});
+			}
+			setActiveAnnotationTool(tool);
+		},
+		[activeAnnotationTool, setActiveAnnotationTool]
+	);
+
+	const ANNOTATION_TOOLS: { tool: AnnotationToolType; icon: string; label: string }[] = [
+		{ tool: 'pen', icon: 'draw', label: 'Pen' },
+		{ tool: 'arrow', icon: 'chevron-right', label: 'Arrow' },
+		{ tool: 'rectangle', icon: 'square', label: 'Rectangle' },
+		{ tool: 'ellipse', icon: 'full-circle', label: 'Ellipse' },
+		{ tool: 'text', icon: 'text-highlight', label: 'Text' },
+		{ tool: 'eraser', icon: 'eraser', label: 'Eraser' },
+	];
 
 	return (
 		<>
@@ -421,6 +526,352 @@ function PlayerControlPanel(props: PlayerControlPanelProps) {
 								</Tooltip>
 							</ButtonGroup>
 						</Row>
+						{isAnnotationMode && (
+							<Row center="xs" style={{ marginTop: '8px' }}>
+								<div
+									style={{
+										display: 'flex',
+										flexDirection: 'column',
+										alignItems: 'center',
+										gap: '8px',
+									}}
+								>
+									<ButtonGroup
+										style={{
+											borderRadius: '18px',
+											backgroundColor: '#2D8F4A',
+											height: '36px',
+										}}
+									>
+										<Tooltip content={t('Toggle Annotation Mode')} position={Position.BOTTOM}>
+											<Button
+												minimal
+												active={isAnnotationMode}
+												onClick={handleAnnotationModeToggle}
+												style={{
+													color: 'white',
+													borderRadius: '18px 0 0 18px',
+													padding: '0 14px',
+													fontWeight: 600,
+												}}
+											>
+												<Icon icon="highlight" color="white" />
+												&nbsp;{t('Annotate')}
+											</Button>
+										</Tooltip>
+										<div
+											style={{
+												width: '1px',
+												height: '24px',
+												alignSelf: 'center',
+												background: 'rgba(255, 255, 255, 0.3)',
+												margin: '0 2px',
+											}}
+										/>
+										{ANNOTATION_TOOLS.map(({ tool, icon, label }) => (
+											<Tooltip key={tool} content={t(label)} position={Position.BOTTOM}>
+												<Button
+													minimal
+													icon={icon as any}
+													active={activeAnnotationTool === tool}
+													onClick={() => handleAnnotationToolSelect(tool)}
+													style={{
+														color: 'white',
+														borderRadius: '8px',
+														minWidth: '40px',
+														margin: '0 2px',
+														background:
+															activeAnnotationTool === tool
+																? 'rgba(255, 255, 255, 0.25)'
+																: 'transparent',
+													}}
+												/>
+											</Tooltip>
+										))}
+										<div
+											style={{
+												width: '1px',
+												height: '24px',
+												alignSelf: 'center',
+												background: 'rgba(255, 255, 255, 0.3)',
+												margin: '0 2px',
+											}}
+										/>
+										<Tooltip content={t('Undo')} position={Position.BOTTOM}>
+											<Button
+												minimal
+												icon="undo"
+												onClick={handleUndoClick}
+												disabled={!canUndo}
+												style={{
+													color: 'white',
+													borderRadius: '8px',
+													margin: '0 2px',
+												}}
+											/>
+										</Tooltip>
+										<Tooltip content={t('Redo')} position={Position.BOTTOM}>
+											<Button
+												minimal
+												icon="redo"
+												onClick={handleRedoClick}
+												disabled={!canRedo}
+												style={{
+													color: 'white',
+													borderRadius: '8px',
+													margin: '0 2px',
+												}}
+											/>
+										</Tooltip>
+										<Popover
+											content={
+												<div style={{ padding: '12px', minWidth: '200px' }}>
+													<H5 style={{ margin: '0 0 8px 0' }}>{t('Annotation Color')}</H5>
+													<Divider />
+													<div
+														style={{
+															display: 'grid',
+															gridTemplateColumns: 'repeat(5, 1fr)',
+															gap: '8px',
+															padding: '12px 0',
+														}}
+													>
+														{ANNOTATION_COLORS.map((color) => (
+															<Tooltip key={color} content={color} position={Position.TOP}>
+																<button
+																	onClick={() => handleAnnotationColorSelect(color)}
+																	style={{
+																		width: '28px',
+																		height: '28px',
+																		borderRadius: '50%',
+																		border:
+																			annotationColor === color
+																				? '3px solid #137CBD'
+																				: '2px solid rgba(16, 22, 26, 0.2)',
+																		background: color,
+																		cursor: 'pointer',
+																		padding: 0,
+																		transition: 'all 0.15s ease',
+																		boxShadow:
+																			annotationColor === color
+																				? '0 0 0 2px rgba(19, 124, 189, 0.3)'
+																				: 'none',
+																	}}
+																/>
+															</Tooltip>
+														))}
+													</div>
+												</div>
+											}
+											position={Position.BOTTOM}
+											popoverClassName={Classes.POPOVER_CONTENT_SIZING}
+										>
+											<Tooltip content={t('Annotation Color')} position={Position.BOTTOM}>
+												<Button
+													minimal
+													style={{
+														color: 'white',
+														borderRadius: '8px',
+														margin: '0 2px',
+														minWidth: '44px',
+													}}
+												>
+													<div
+														style={{
+															width: '18px',
+															height: '18px',
+															borderRadius: '50%',
+															background: annotationColor,
+															border: '2px solid rgba(255, 255, 255, 0.9)',
+															boxShadow: '0 1px 3px rgba(0,0,0,0.3)',
+														}}
+													/>
+												</Button>
+											</Tooltip>
+										</Popover>
+										<Popover
+											content={
+												<div style={{ padding: '12px', minWidth: '180px' }}>
+													<H5 style={{ margin: '0 0 8px 0' }}>{t('Line Width')}</H5>
+													<Divider />
+													<div
+														style={{
+															padding: '12px 0',
+															display: 'flex',
+															flexDirection: 'column',
+															gap: '6px',
+														}}
+													>
+														{ANNOTATION_LINE_WIDTHS.map((width) => (
+															<button
+																key={width}
+																onClick={() => handleAnnotationLineWidthSelect(width)}
+																style={{
+																	display: 'flex',
+																	alignItems: 'center',
+																	justifyContent: 'space-between',
+																	padding: '6px 12px',
+																	borderRadius: '6px',
+																	border:
+																		annotationLineWidth === width
+																			? '2px solid #137CBD'
+																			: '2px solid transparent',
+																	background:
+																		annotationLineWidth === width
+																			? 'rgba(19, 124, 189, 0.1)'
+																			: 'transparent',
+																	cursor: 'pointer',
+																	transition: 'all 0.15s ease',
+																}}
+															>
+																<span style={{ fontWeight: 500 }}>{width}px</span>
+																<div
+																	style={{
+																		width: '50px',
+																		height: `${width}px`,
+																		background: annotationColor,
+																		borderRadius: `${width / 2}px`,
+																	}}
+																/>
+															</button>
+														))}
+													</div>
+												</div>
+											}
+											position={Position.BOTTOM}
+											popoverClassName={Classes.POPOVER_CONTENT_SIZING}
+										>
+											<Tooltip content={t('Line Width')} position={Position.BOTTOM}>
+												<Button
+													minimal
+													icon="minus"
+													text={`${annotationLineWidth}px`}
+													style={{
+														color: 'white',
+														borderRadius: '8px',
+														margin: '0 2px',
+														fontWeight: 600,
+													}}
+												/>
+											</Tooltip>
+										</Popover>
+										{activeAnnotationTool === 'text' && (
+											<Popover
+												content={
+													<div style={{ padding: '12px', minWidth: '160px' }}>
+														<H5 style={{ margin: '0 0 8px 0' }}>{t('Font Size')}</H5>
+														<Divider />
+														<div
+															style={{
+																padding: '12px 0',
+																display: 'flex',
+																flexDirection: 'column',
+																gap: '6px',
+															}}
+														>
+															{[14, 18, 24, 32, 48].map((size) => (
+																<button
+																	key={size}
+																	onClick={() => setAnnotationFontSize(size)}
+																	style={{
+																		display: 'flex',
+																		alignItems: 'center',
+																		justifyContent: 'space-between',
+																		padding: '6px 12px',
+																		borderRadius: '6px',
+																		border:
+																			annotationFontSize === size
+																				? '2px solid #137CBD'
+																				: '2px solid transparent',
+																		background:
+																			annotationFontSize === size
+																				? 'rgba(19, 124, 189, 0.1)'
+																				: 'transparent',
+																		cursor: 'pointer',
+																		transition: 'all 0.15s ease',
+																		color: annotationColor,
+																	}}
+																>
+																	<span style={{ fontSize: `${size}px`, fontWeight: 600 }}>
+																		Aa {size}px
+																	</span>
+																</button>
+															))}
+														</div>
+													</div>
+												}
+												position={Position.BOTTOM}
+												popoverClassName={Classes.POPOVER_CONTENT_SIZING}
+											>
+												<Tooltip content={t('Font Size')} position={Position.BOTTOM}>
+													<Button
+														minimal
+														icon="text-highlight"
+														text={`${annotationFontSize}px`}
+														style={{
+															color: 'white',
+															borderRadius: '8px',
+															margin: '0 2px',
+															fontWeight: 600,
+														}}
+													/>
+												</Tooltip>
+											</Popover>
+										)}
+										<Tooltip content={t('Clear All Annotations')} position={Position.BOTTOM}>
+											<Button
+												minimal
+												icon="trash"
+												onClick={handleClearAnnotationsClick}
+												disabled={annotationCount === 0}
+												style={{
+													color: annotationCount > 0 ? '#FF6B6B' : 'rgba(255,255,255,0.6)',
+													borderRadius: '0 18px 18px 0',
+													margin: '0 2px',
+												}}
+											/>
+										</Tooltip>
+										{annotationCount > 0 && (
+											<span
+												style={{
+													position: 'absolute',
+													top: '-6px',
+													right: '-6px',
+													background: '#FF6B6B',
+													color: 'white',
+													fontSize: '11px',
+													fontWeight: 700,
+													padding: '2px 6px',
+													borderRadius: '10px',
+													minWidth: '18px',
+													textAlign: 'center',
+												}}
+											>
+												{annotationCount}
+											</span>
+										)}
+									</ButtonGroup>
+								</div>
+							</Row>
+						)}
+						{!isAnnotationMode && (
+							<Row center="xs" style={{ marginTop: '8px', height: '36px' }}>
+								<Tooltip content={t('Enable Annotation Mode')} position={Position.BOTTOM}>
+									<Button
+										intent="success"
+										icon="highlight"
+										onClick={handleAnnotationModeToggle}
+										style={{
+											borderRadius: '18px',
+											height: '36px',
+											fontWeight: 600,
+										}}
+									>
+										{t('Enable Annotations')}
+									</Button>
+								</Tooltip>
+							</Row>
+						)}
 					</Col>
 					<Col xs={12} md={3}>
 						<Row end="xs">
