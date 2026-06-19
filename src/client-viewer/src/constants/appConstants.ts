@@ -7,6 +7,7 @@ export const VIDEO_QUALITY_TO_DECIMAL = {
 	'100%': 1, // Q_100_PERCENT
 };
 export const COMPARISON_CANVAS_ID = 'comparison-canvas';
+export const ANNOTATION_CANVAS_ID = 'annotation-canvas';
 export const DUMMY_MY_DEVICE_DETAILS = {
 	myIP: '',
 	myOS: '',

@@ -1,14 +1,24 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { OverlayToaster, Position } from '@blueprintjs/core';
 import { useTranslation } from 'react-i18next';
 import VideoJSPlayer from '../../components/VideoJSPlayer';
 import PlayerControlPanel from '../../components/PlayerControlPanel';
+import AnnotationCanvas, {
+  type AnnotationCanvasHandle,
+} from '../../components/AnnotationCanvas';
+import AnnotationToolbar from '../../components/AnnotationToolbar';
 import {
-	COMPARISON_CANVAS_ID,
-	PLAYER_WRAPPER_ID,
+  COMPARISON_CANVAS_ID,
+  PLAYER_WRAPPER_ID,
 } from '../../constants/appConstants';
 import { type VideoQualityType } from '../../features/VideoAutoQualityOptimizer/VideoQualityEnum';
 import { togglePlayerFullscreen } from '../../utils/playerFullscreen';
+import {
+  type AnnotationToolType,
+  ANNOTATION_COLORS,
+  ANNOTATION_LINE_WIDTHS,
+  ANNOTATION_FONT_SIZES,
+} from '../../types/annotation.types';
 
 interface PlayerViewProps {
 	isWithControls: boolean;
@@ -47,7 +57,21 @@ function PlayerView(props: PlayerViewProps) {
 
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const toasterRef = useRef<Awaited<ReturnType<typeof OverlayToaster.create>> | null>(null);
+	const annotationCanvasRef = useRef<AnnotationCanvasHandle>(null);
 	// no external player ref needed for video.js variant
+
+	const [isAnnotationMode, setIsAnnotationMode] = useState(false);
+	const [activeTool, setActiveTool] = useState<AnnotationToolType>('pen');
+	const [selectedColor, setSelectedColor] = useState(ANNOTATION_COLORS[0]);
+	const [selectedLineWidth, setSelectedLineWidth] = useState(
+		ANNOTATION_LINE_WIDTHS[1]
+	);
+	const [selectedFontSize, setSelectedFontSize] = useState(
+		ANNOTATION_FONT_SIZES[1]
+	);
+	const [canUndo, setCanUndo] = useState(false);
+	const [canRedo, setCanRedo] = useState(false);
+	const [annotationCount, setAnnotationCount] = useState(0);
 
 	useEffect(() => {
 		if (!streamUrl) return;
@@ -193,6 +217,57 @@ function PlayerView(props: PlayerViewProps) {
 		};
 	}, [streamUrl, isWithControls, isPlaying, setPlaying, t]);
 
+	const handleHistoryChange = useCallback((undo: boolean, redo: boolean) => {
+		setCanUndo(undo);
+		setCanRedo(redo);
+	}, []);
+
+	const handleAnnotationsChanged = useCallback((count: number) => {
+		setAnnotationCount(count);
+	}, []);
+
+	const handleUndo = useCallback(() => {
+		annotationCanvasRef.current?.undo();
+	}, []);
+
+	const handleRedo = useCallback(() => {
+		annotationCanvasRef.current?.redo();
+	}, []);
+
+	const handleClearAll = useCallback(() => {
+		if (toasterRef.current && annotationCount > 0) {
+			toasterRef.current.show({
+				message: t('All annotations cleared'),
+				intent: 'warning',
+				timeout: 2000,
+			});
+		}
+		annotationCanvasRef.current?.clearAll();
+	}, [annotationCount, t]);
+
+	useEffect(() => {
+		const handleKeyDown = (e: KeyboardEvent) => {
+			const isModifierPressed = e.ctrlKey || e.metaKey;
+			if (!isModifierPressed) return;
+
+			if (e.key === 'z' && !e.shiftKey) {
+				e.preventDefault();
+				handleUndo();
+			} else if ((e.key === 'y') || (e.key === 'z' && e.shiftKey)) {
+				e.preventDefault();
+				handleRedo();
+			} else if (e.key === 'e') {
+				e.preventDefault();
+				setIsAnnotationMode((prev) => !prev);
+			}
+		};
+
+		window.addEventListener('keydown', handleKeyDown);
+		return () => {
+			window.removeEventListener('keydown', handleKeyDown);
+		};
+	}, [handleUndo, handleRedo]);
+
 	// @ts-ignore
 	return (
 		<div
@@ -223,6 +298,24 @@ function PlayerView(props: PlayerViewProps) {
 				setVideoQuality={setVideoQuality}
 				selectedVideoQuality={videoQuality}
 				screenSharingSourceType={screenSharingSourceType}
+			/>
+			<AnnotationToolbar
+				isAnnotationMode={isAnnotationMode}
+				setIsAnnotationMode={setIsAnnotationMode}
+				activeTool={activeTool}
+				setActiveTool={setActiveTool}
+				selectedColor={selectedColor}
+				setSelectedColor={setSelectedColor}
+				selectedLineWidth={selectedLineWidth}
+				setSelectedLineWidth={setSelectedLineWidth}
+				selectedFontSize={selectedFontSize}
+				setSelectedFontSize={setSelectedFontSize}
+				onUndo={handleUndo}
+				onRedo={handleRedo}
+				onClearAll={handleClearAll}
+				canUndo={canUndo}
+				canRedo={canRedo}
+				annotationCount={annotationCount}
 			/>
 			<div
 				id="video-container"
@@ -267,6 +360,16 @@ function PlayerView(props: PlayerViewProps) {
 							containerEl={document.getElementById(PLAYER_WRAPPER_ID)}
 						/>
 					)}
+					<AnnotationCanvas
+						ref={annotationCanvasRef}
+						isAnnotationMode={isAnnotationMode}
+						activeTool={activeTool}
+						selectedColor={selectedColor}
+						selectedLineWidth={selectedLineWidth}
+						selectedFontSize={selectedFontSize}
+						onHistoryChange={handleHistoryChange}
+						annotationsChanged={handleAnnotationsChanged}
+					/>
 				</div>
 				<canvas id={COMPARISON_CANVAS_ID} style={{ display: 'none' }}></canvas>
 			</div>
