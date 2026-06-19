@@ -1,4 +1,4 @@
-import type { Annotation, HistoryEntry } from '../types/annotation.types';
+import type { Annotation, HistoryEntry } from '../../types/annotation.types';
 
 export class HistoryManager {
   private undoStack: HistoryEntry[] = [];
@@ -83,8 +83,8 @@ export class HistoryManager {
       case 'add':
         return [...currentAnnotations, ...entry.annotations];
       case 'delete': {
-        const deleteIds = new Set(entry.annotations.map((a) => a.id));
-        return currentAnnotations.filter((a) => !deleteIds.has(a.id));
+        const deleteIds = new Set(entry.annotations.map((a: Annotation) => a.id));
+        return currentAnnotations.filter((a: Annotation) => !deleteIds.has(a.id));
       }
       case 'clear':
         return [];
